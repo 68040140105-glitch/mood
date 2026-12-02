@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เช็กอินอารมณ์สี่เหลี่ยมหรรษา - Emotion Check-in Game</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js สำหรับสร้างเสียงเอฟเฟกต์น่ารักๆ -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Mali และ Prompt สำหรับฟอนต์ภาษาไทยที่น่ารักและอ่านง่าย -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #fdfbf7;
+            background-image: radial-gradient(#e5e7eb 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .font-mali {
+            font-family: 'Mali', cursive;
+        }
+
+        /* แอนิเมชันตัวละคร */
+        @keyframes bounce-happy {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-10px) scale(1.03); }
+        }
+        @keyframes sway-tired {
+            0%, 100% { transform: rotate(-2deg) translateY(0); }
+            50% { transform: rotate(2deg) translateY(3px); }
+        }
+        @keyframes shiver-sad {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-2px) translateY(1px); }
+            75% { transform: translateX(2px) translateY(1px); }
+        }
+        @keyframes shake-angry {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            20% { transform: rotate(-3deg) scale(1.04); }
+            40% { transform: rotate(3deg) scale(1.04); }
+            60% { transform: rotate(-2deg) scale(1.02); }
+            80% { transform: rotate(2deg) scale(1.02); }
+        }
+
+        .card-square:hover .char-svg { animation: bounce-happy 0.8s infinite ease-in-out; }
+        .card-rect:hover .char-svg { animation: sway-tired 2s infinite ease-in-out; }
+        .card-rhombus:hover .char-svg { animation: shiver-sad 0.4s infinite ease-in-out; }
+        .card-trapezoid:hover .char-svg { animation: shake-angry 0.5s infinite ease-in-out; }
+
+        /* สไตล์ปุ่มกดแบบเกม 3D นุ่มนวล */
+        .game-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.15) !important;
+        }
+
+        /* เอฟเฟกต์เด้งตอนกดเลือก */
+        @keyframes pop-in {
+            0% { transform: scale(0.8); opacity: 0; }
+            70% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* แถบความคืบหน้าแบบมีลวดลาย */
+        .progress-striped {
+            background-image: linear-gradient(
+                45deg,
+                rgba(255, 255, 255, 0.25) 25%,
+                transparent 25%,
+                transparent 50%,
+                rgba(255, 255, 255, 0.25) 50%,
+                rgba(255, 255, 255, 0.25) 75%,
+                transparent 75%,
+                transparent
+            );
+            background-size: 1.5rem 1.5rem;
+            transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800 pb-8">
+
+    <!-- ส่วนหัว (Header) -->
+    <header class="w-full max-w-5xl mx-auto px-4 pt-6 pb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-400 via-amber-300 to-sky-400 p-0.5 shadow-md">
+                <div class="w-full h-full bg-white rounded-[14px] flex items-center justify-center text-2xl">
+                    🎭
+                </div>
+            </div>
+            <div>
+                <h1 class="font-mali text-2xl sm:text-3xl font-bold text-slate-800 tracking-tight">
+                    วันนี้คุณเป็นสี่เหลี่ยมไหน?
+                </h1>
+                <p class="text-sm text-slate-500">กดเลือกตัวละครที่ตรงกับความรู้สึกของคุณตอนนี้เลย!</p>
+            </div>
+        </div>
+
+        <!-- ปุ่มสลับหน้าจอ & สถิติรวม -->
+        <div class="flex items-center gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200/80">
+            <button id="tab-play" onclick="switchTab('play')" class="px-4 py-2 rounded-xl font-mali font-bold text-sm sm:text-base transition-all bg-amber-400 text-slate-900 shadow-sm flex items-center gap-1.5">
+                <span>🎮</span> เลือกอารมณ์
+            </button>
+            <button id="tab-stats" onclick="switchTab('stats')" class="px-4 py-2 rounded-xl font-mali font-bold text-sm sm:text-base transition-all text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+                <span>📊</span> ดูสถิติทั้งหมด
+                <span id="badge-total" class="ml-1 bg-slate-800 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- พื้นที่หลัก (Main Content) -->
+    <main class="w-full max-w-5xl mx-auto px-4 flex-grow">
+        
+        <!-- ==================== หน้าจอ 1: เลือกตัวละครอารมณ์ ==================== -->
+        <section id="view-play" class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 mt-2">
+            
+            <!-- 1. สี่เหลี่ยมจัตุรัส (สีชมพู - มีความสุข) -->
+            <div class="card-square bg-gradient-to-br from-pink-50 to-rose-100/70 border-2 border-pink-200 rounded-3xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden">
+                <!-- ป้ายชื่อด้านบน -->
+                <div class="flex justify-between items-center z-10">
+                    <span class="font-mali font-bold text-lg sm:text-xl bg-pink-300/90 text-pink-950 px-5 py-1.5 rounded-full border-2 border-pink-400 shadow-sm">
+                        สี่เหลี่ยมจัตุรัส
+                    </span>
+                    <span class="text-xs font-semibold bg-white/80 text-pink-600 px-3 py-1 rounded-full border border-pink-200">
+                        เลือกแล้ว <strong id="mini-count-square" class="text-sm">0</strong> ครั้ง
+                    </span>
+                </div>
+
+                <!-- ตัวละคร SVG + กล่องข้อความ -->
+                <div class="flex items-center justify-between gap-2 my-4 z-10">
+                    <!-- SVG สี่เหลี่ยมจัตุรัส -->
+                    <div class="w-1/2 flex justify-center">
+                        <svg class="char-svg w-36 h-36 sm:w-44 sm:h-44 drop-shadow-md" viewBox="0 0 200 200">
+                            <!-- แสงวิ้งๆ -->
+                            <path d="M25 45 L10 35 M32 30 L22 15 M45 22 L42 8" stroke="#FBBF24" stroke-width="4" stroke-linecap="round"/>
+                            <!-- ขาและรองเท้า -->
+                            <path d="M78 145 L75 172" stroke="#DB2777" stroke-width="9" stroke-linecap="round"/>
+                            <path d="M122 145 L125 172" stroke="#DB2777" stroke-width="9" stroke-linecap="round"/>
+                            <rect x="55" y="168" width="32" height="16" rx="8" fill="#60A5FA" stroke="#1E293B" stroke-width="3"/>
+                            <path d="M55 178 L87 178" stroke="#FFFFFF" stroke-width="4"/>
+                            <rect x="113" y="168" width="32" height="16" rx="8" fill="#60A5FA" stroke="#1E293B" stroke-width="3"/>
+                            <path d="M113 178 L145 178" stroke="#FFFFFF" stroke-width="4"/>
+                            <!-- แขนซ้าย (ชูนิ้วโป้ง) -->
+                            <path d="M55 100 Q35 105 32 88" fill="none" stroke="#DB2777" stroke-width="9" stroke-linecap="round"/>
+                            <circle cx="30" cy="82" r="11" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                            <path d="M28 73 L28 63" stroke="#1E293B" stroke-width="5" stroke-linecap="round"/>
+                            <!-- แขนขวา (เท้าเอว) -->
+                            <path d="M145 95 Q168 105 148 122" fill="none" stroke="#DB2777" stroke-width="9" stroke-linecap="round"/>
+                            <circle cx="146" cy="122" r="9" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                            <!-- ลำตัวสี่เหลี่ยมจัตุรัส -->
+                            <rect x="52" y="48" width="96" height="96" rx="14" fill="#F9A8D4" stroke="#1E293B" stroke-width="4"/>
+                            <!-- เงาด้านข้างให้ดูมีมิติ -->
+                            <path d="M56 52 L56 140" stroke="#F472B6" stroke-width="6" stroke-linecap="round"/>
+                            <!-- ใบหน้า -->
+                            <!-- ตาซ้ายโต -->
+                            <circle cx="82" cy="88" r="10" fill="#1E293B"/>
+                            <circle cx="79" cy="84" r="3.5" fill="#FFFFFF"/>
+                            <!-- ตาขวาขยิบ -->
+                            <path d="M112 88 Q120 80 128 88" fill="none" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
+                            <!-- แก้มแดง -->
+                            <ellipse cx="68" cy="103" rx="7" ry="4" fill="#FB7185" opacity="0.7"/>
+                            <ellipse cx="132" cy="103" rx="7" ry="4" fill="#FB7185" opacity="0.7"/>
+                            <!-- ปากยิ้มกว้าง -->
+                            <path d="M90 105 Q100 124 112 105 Z" fill="#E11D48" stroke="#1E293B" stroke-width="3" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+
+                    <!-- ก้อนเมฆคำพูด -->
+                    <div class="w-1/2 bg-white/95 r
